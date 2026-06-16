@@ -1,0 +1,404 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PANSS Scoring Tool</title>
+<style>
+  :root{
+    --ink:#16202b;
+    --navy:#1c3d5a;
+    --navy-deep:#12283d;
+    --slate:#5b6b7b;
+    --line:#dde3ea;
+    --surface:#f5f7f9;
+    --card:#ffffff;
+    --gold:#b8862f;
+    --accent:#1c6e8c;
+    /* severity ramp for scores 4-7, kept restrained */
+    --s4:#fdf3df; --s5:#fbe7c6; --s6:#f6d2a8; --s7:#eeb98a;
+  }
+  *{box-sizing:border-box}
+  html{-webkit-text-size-adjust:100%}
+  body{
+    margin:0;
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    color:var(--ink);
+    background:var(--surface);
+    line-height:1.45;
+    font-size:15px;
+  }
+  .wrap{max-width:1180px;margin:0 auto;padding:0 20px 80px}
+
+  /* ---- banner ---- */
+  header.banner{
+    background:linear-gradient(180deg,var(--navy) 0%,var(--navy-deep) 100%);
+    color:#fff;
+    border-bottom:3px solid var(--gold);
+  }
+  .banner-inner{max-width:1180px;margin:0 auto;padding:18px 20px;display:flex;align-items:center;gap:16px}
+  .seal{
+    width:44px;height:44px;flex:0 0 44px;border-radius:50%;
+    border:2px solid var(--gold);display:flex;align-items:center;justify-content:center;
+    font-weight:700;font-size:13px;letter-spacing:.5px;color:var(--gold);
+  }
+  .banner h1{margin:0;font-size:18px;font-weight:650;letter-spacing:.2px}
+  .banner p{margin:2px 0 0;font-size:12.5px;color:#c5d4e2;letter-spacing:.3px}
+
+  .privacy{
+    background:#fff7e8;border:1px solid #ecd9ad;color:#7a5a16;
+    font-size:12.5px;padding:8px 14px;border-radius:6px;margin:18px 0 4px;
+  }
+
+  /* ---- meta ---- */
+  .meta{
+    background:var(--card);border:1px solid var(--line);border-radius:10px;
+    padding:16px 18px;margin-top:14px;
+    display:grid;grid-template-columns:repeat(4,1fr);gap:14px;
+  }
+  .field{display:flex;flex-direction:column;gap:4px}
+  .field label{font-size:11px;text-transform:uppercase;letter-spacing:.6px;color:var(--slate);font-weight:600}
+  .field input{
+    border:1px solid var(--line);border-radius:6px;padding:8px 10px;font-size:14px;
+    font-family:inherit;color:var(--ink);background:#fcfdfe;
+  }
+  .field input:focus{outline:2px solid var(--accent);outline-offset:1px;border-color:transparent}
+
+  .layout{display:grid;grid-template-columns:1fr 320px;gap:22px;margin-top:22px;align-items:start}
+
+  /* ---- scale cards ---- */
+  .scale{background:var(--card);border:1px solid var(--line);border-radius:10px;margin-bottom:18px;overflow:hidden}
+  .scale-head{
+    display:flex;align-items:baseline;justify-content:space-between;
+    padding:13px 18px;border-bottom:1px solid var(--line);background:#fbfcfd;
+  }
+  .scale-head h2{margin:0;font-size:15px;font-weight:650;color:var(--navy)}
+  .scale-head .rng{font-size:12px;color:var(--slate);font-variant-numeric:tabular-nums}
+
+  .item{
+    display:grid;grid-template-columns:46px 1fr 92px;align-items:center;gap:10px;
+    padding:7px 18px;border-bottom:1px solid #eef2f5;
+  }
+  .item:last-child{border-bottom:0}
+  .code{font-weight:700;color:var(--navy);font-size:13px;font-variant-numeric:tabular-nums}
+  .lbl{font-size:13.5px;color:var(--ink)}
+  select.score{
+    width:100%;padding:6px 6px;border:1px solid var(--line);border-radius:6px;
+    font-family:inherit;font-size:14px;background:#fff;color:var(--ink);
+    font-variant-numeric:tabular-nums;cursor:pointer;
+  }
+  select.score:focus{outline:2px solid var(--accent);outline-offset:1px}
+  select.score[data-v="4"]{background:var(--s4)}
+  select.score[data-v="5"]{background:var(--s5)}
+  select.score[data-v="6"]{background:var(--s6)}
+  select.score[data-v="7"]{background:var(--s7)}
+
+  /* ---- ledger (signature element) ---- */
+  .ledger{position:sticky;top:18px}
+  .ledger-card{background:var(--card);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+  .ledger-card h2{
+    margin:0;padding:13px 18px;font-size:13px;text-transform:uppercase;letter-spacing:.7px;
+    color:#fff;background:var(--navy);font-weight:600;
+  }
+  .row{padding:13px 18px;border-bottom:1px solid #eef2f5}
+  .row .top{display:flex;justify-content:space-between;align-items:baseline}
+  .row .name{font-size:12px;text-transform:uppercase;letter-spacing:.5px;color:var(--slate);font-weight:600}
+  .row .val{font-variant-numeric:tabular-nums;font-weight:700;color:var(--ink)}
+  .row .val .big{font-size:26px;letter-spacing:-.5px}
+  .row .val .max{font-size:13px;color:var(--slate);font-weight:600}
+  .bar{height:5px;background:#eef2f5;border-radius:3px;margin-top:9px;overflow:hidden}
+  .bar > span{display:block;height:100%;width:0;background:var(--accent);transition:width .18s ease}
+  .row.total{background:#fbf6ea;border-bottom:0}
+  .row.total .name{color:var(--gold)}
+  .row.total .val .big{font-size:34px;color:var(--navy-deep)}
+  .row.total .bar > span{background:var(--gold)}
+  .row.composite .val .big{font-size:22px}
+
+  .progress{padding:11px 18px;font-size:12.5px;color:var(--slate);background:#fbfcfd;border-top:1px solid var(--line)}
+  .progress b{color:var(--ink);font-variant-numeric:tabular-nums}
+  .progress.done{color:#1f7a4d}
+  .progress.done b{color:#1f7a4d}
+
+  .actions{display:flex;gap:10px;margin-top:14px}
+  button{
+    font-family:inherit;font-size:14px;font-weight:600;border-radius:8px;
+    padding:11px 14px;cursor:pointer;border:1px solid transparent;flex:1;
+  }
+  .btn-pdf{background:var(--navy);color:#fff}
+  .btn-pdf:hover{background:var(--navy-deep)}
+  .btn-reset{background:#fff;color:var(--slate);border-color:var(--line)}
+  .btn-reset:hover{background:#f1f4f7}
+
+  .legend{font-size:11.5px;color:var(--slate);margin-top:14px;line-height:1.6}
+  .legend b{color:var(--ink)}
+
+  /* ---- print report (hidden on screen) ---- */
+  #report{display:none}
+
+  @media (max-width:900px){
+    .meta{grid-template-columns:repeat(2,1fr)}
+    .layout{grid-template-columns:1fr}
+    .ledger{position:static}
+  }
+  @media (max-width:520px){
+    .meta{grid-template-columns:1fr}
+    .item{grid-template-columns:42px 1fr 84px}
+  }
+
+  @media (prefers-reduced-motion:reduce){
+    .bar > span{transition:none}
+  }
+
+  /* ===== PRINT ===== */
+  @media print{
+    body{background:#fff;font-size:11pt;color:#000}
+    header.banner, .privacy, .meta, .layout, .actions, .legend{display:none !important}
+    .wrap{padding:0;max-width:none}
+    #report{display:block}
+    @page{margin:14mm 16mm}
+    .rep-head{display:flex;align-items:center;gap:12px;border-bottom:2px solid #12283d;padding-bottom:10px;margin-bottom:6px}
+    .rep-seal{width:38px;height:38px;border:2px solid #b8862f;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:11px;color:#12283d}
+    .rep-head h1{margin:0;font-size:14pt;color:#12283d}
+    .rep-head p{margin:1px 0 0;font-size:8.5pt;color:#444}
+    .rep-meta{display:grid;grid-template-columns:repeat(2,1fr);gap:2px 24px;font-size:10pt;margin:10px 0 12px}
+    .rep-meta div{border-bottom:1px solid #ccc;padding:4px 0;display:flex;justify-content:space-between}
+    .rep-meta span:first-child{color:#555;text-transform:uppercase;font-size:8pt;letter-spacing:.5px}
+    .rep-meta span:last-child{font-weight:600}
+    table.rep{width:100%;border-collapse:collapse;font-size:9.5pt;margin-bottom:10px}
+    table.rep th{background:#12283d;color:#fff;text-align:left;padding:4px 7px;font-size:8pt;text-transform:uppercase;letter-spacing:.4px}
+    table.rep td{padding:3px 7px;border-bottom:1px solid #e2e2e2}
+    table.rep td.sc{text-align:center;font-weight:700;width:42px;font-variant-numeric:tabular-nums}
+    table.rep tr.sub td{background:#f1f4f7;font-weight:700;border-top:1px solid #b9c4cf;border-bottom:1px solid #b9c4cf}
+    .rep-summary{display:flex;gap:0;border:1.5px solid #12283d;border-radius:4px;overflow:hidden;margin:6px 0 16px}
+    .rep-summary div{flex:1;padding:8px 6px;text-align:center;border-right:1px solid #ccd}
+    .rep-summary div:last-child{border-right:0}
+    .rep-summary .k{font-size:7.5pt;text-transform:uppercase;letter-spacing:.5px;color:#555}
+    .rep-summary .v{font-size:16pt;font-weight:700;color:#12283d;font-variant-numeric:tabular-nums}
+    .rep-summary .m{font-size:8pt;color:#777}
+    .rep-summary .total{background:#fbf6ea}
+    .sign{display:flex;gap:40px;margin-top:26px;font-size:9.5pt}
+    .sign div{flex:1;border-top:1px solid #000;padding-top:4px;color:#444}
+    .rep-foot{margin-top:18px;font-size:7.5pt;color:#777;border-top:1px solid #ccc;padding-top:6px}
+  }
+</style>
+</head>
+<body>
+
+<header class="banner">
+  <div class="banner-inner">
+    <div class="seal">DMH</div>
+    <div>
+      <h1>PANSS Scoring Tool</h1>
+      <p>Positive and Negative Syndrome Scale &middot; HOME Recovery and Wellness</p>
+    </div>
+  </div>
+</header>
+
+<div class="wrap">
+
+  <div class="privacy">
+    Entries stay in your browser. Nothing is saved, transmitted, or stored. Closing or refreshing the page clears all data. Use the print action to generate a PDF record for the chart.
+  </div>
+
+  <div class="meta">
+    <div class="field"><label for="m-client">Client name</label><input id="m-client" type="text" autocomplete="off"></div>
+    <div class="field"><label for="m-ibhis">IBHIS #</label><input id="m-ibhis" type="text" autocomplete="off"></div>
+    <div class="field"><label for="m-date">Date of assessment</label><input id="m-date" type="date"></div>
+    <div class="field"><label for="m-rater">Rater</label><input id="m-rater" type="text" autocomplete="off"></div>
+  </div>
+
+  <div class="layout">
+    <div id="scales"><!-- scales render here --></div>
+
+    <aside class="ledger">
+      <div class="ledger-card">
+        <h2>Score ledger</h2>
+        <div class="row" data-sub="P">
+          <div class="top"><span class="name">Positive</span><span class="val"><span class="big" id="sum-P">0</span><span class="max"> / 49</span></span></div>
+          <div class="bar"><span id="bar-P"></span></div>
+        </div>
+        <div class="row" data-sub="N">
+          <div class="top"><span class="name">Negative</span><span class="val"><span class="big" id="sum-N">0</span><span class="max"> / 49</span></span></div>
+          <div class="bar"><span id="bar-N"></span></div>
+        </div>
+        <div class="row" data-sub="G">
+          <div class="top"><span class="name">General</span><span class="val"><span class="big" id="sum-G">0</span><span class="max"> / 112</span></span></div>
+          <div class="bar"><span id="bar-G"></span></div>
+        </div>
+        <div class="row composite">
+          <div class="top"><span class="name">Composite (P&minus;N)</span><span class="val"><span class="big" id="sum-C">0</span></span></div>
+        </div>
+        <div class="row total">
+          <div class="top"><span class="name">Total</span><span class="val"><span class="big" id="sum-T">0</span><span class="max"> / 210</span></span></div>
+          <div class="bar"><span id="bar-T"></span></div>
+        </div>
+        <div class="progress" id="progress">Scored <b><span id="count">0</span>/30</b> items</div>
+      </div>
+
+      <div class="actions">
+        <button class="btn-pdf" id="btn-pdf">Download PDF</button>
+        <button class="btn-reset" id="btn-reset">Reset</button>
+      </div>
+
+      <div class="legend">
+        <b>Anchors:</b> 1 absent &middot; 2 minimal &middot; 3 mild &middot; 4 moderate &middot; 5 moderate&ndash;severe &middot; 6 severe &middot; 7 extreme.<br>
+        Download PDF opens your print dialog &mdash; choose <b>Save as PDF</b> as the destination.
+      </div>
+    </aside>
+  </div>
+</div>
+
+<!-- print-only report -->
+<div id="report"></div>
+
+<script>
+(function(){
+  "use strict";
+
+  const ITEMS = {
+    P: { name:"Positive Scale", min:7, max:49, items:[
+      ["P1","Delusions"],["P2","Conceptual disorganization"],["P3","Hallucinatory behavior"],
+      ["P4","Excitement"],["P5","Grandiosity"],["P6","Suspiciousness / persecution"],["P7","Hostility"]
+    ]},
+    N: { name:"Negative Scale", min:7, max:49, items:[
+      ["N1","Blunted affect"],["N2","Emotional withdrawal"],["N3","Poor rapport"],
+      ["N4","Passive / apathetic social withdrawal"],["N5","Difficulty in abstract thinking"],
+      ["N6","Lack of spontaneity and flow of conversation"],["N7","Stereotyped thinking"]
+    ]},
+    G: { name:"General Psychopathology Scale", min:16, max:112, items:[
+      ["G1","Somatic concern"],["G2","Anxiety"],["G3","Guilt feelings"],["G4","Tension"],
+      ["G5","Mannerisms and posturing"],["G6","Depression"],["G7","Motor retardation"],
+      ["G8","Uncooperativeness"],["G9","Unusual thought content"],["G10","Disorientation"],
+      ["G11","Poor attention"],["G12","Lack of judgment and insight"],["G13","Disturbance of volition"],
+      ["G14","Poor impulse control"],["G15","Preoccupation"],["G16","Active social avoidance"]
+    ]}
+  };
+  const ANCHOR = {1:"Absent",2:"Minimal",3:"Mild",4:"Moderate",5:"Moderate–severe",6:"Severe",7:"Extreme"};
+
+  // ---- render scales ----
+  const scalesEl = document.getElementById("scales");
+  Object.keys(ITEMS).forEach(key=>{
+    const sc = ITEMS[key];
+    const card = document.createElement("section");
+    card.className = "scale";
+    let rows = `<div class="scale-head"><h2>${sc.name}</h2><span class="rng">range ${sc.min}–${sc.max}</span></div>`;
+    sc.items.forEach(([code,label])=>{
+      let opts = '<option value="">—</option>';
+      for(let i=1;i<=7;i++) opts += `<option value="${i}">${i} · ${ANCHOR[i]}</option>`;
+      rows += `<div class="item">
+        <span class="code">${code}</span>
+        <span class="lbl">${label}</span>
+        <select class="score" data-code="${code}" data-sub="${key}" aria-label="${code} ${label}">${opts}</select>
+      </div>`;
+    });
+    card.innerHTML = rows;
+    scalesEl.appendChild(card);
+  });
+
+  const selects = Array.from(document.querySelectorAll("select.score"));
+
+  function recalc(){
+    const sums={P:0,N:0,G:0}, counts={P:0,N:0,G:0};
+    selects.forEach(s=>{
+      const v = parseInt(s.value,10);
+      if(v){ sums[s.dataset.sub]+=v; counts[s.dataset.sub]++; s.setAttribute("data-v",v); }
+      else { s.removeAttribute("data-v"); }
+    });
+    const total = sums.P+sums.N+sums.G;
+    const comp = sums.P-sums.N;
+    const scored = counts.P+counts.N+counts.G;
+
+    set("sum-P",sums.P); bar("bar-P",sums.P,49);
+    set("sum-N",sums.N); bar("bar-N",sums.N,49);
+    set("sum-G",sums.G); bar("bar-G",sums.G,112);
+    set("sum-C",(comp>0?"+":"")+comp);
+    set("sum-T",total); bar("bar-T",total,210);
+    set("count",scored);
+
+    const prog = document.getElementById("progress");
+    if(scored===30){ prog.classList.add("done"); prog.innerHTML='All <b>30/30</b> items scored \u2713'; }
+    else { prog.classList.remove("done"); prog.innerHTML=`Scored <b>${scored}/30</b> items`; }
+  }
+  function set(id,v){ document.getElementById(id).textContent=v; }
+  function bar(id,v,max){ document.getElementById(id).style.width=Math.min(100,(v/max)*100)+"%"; }
+
+  selects.forEach(s=>s.addEventListener("change",recalc));
+  recalc();
+
+  // ---- reset ----
+  document.getElementById("btn-reset").addEventListener("click",()=>{
+    if(!confirm("Clear all scores and client details?")) return;
+    selects.forEach(s=>{s.value="";});
+    ["m-client","m-ibhis","m-date","m-rater"].forEach(id=>document.getElementById(id).value="");
+    recalc();
+  });
+
+  // ---- build + print report ----
+  document.getElementById("btn-pdf").addEventListener("click",()=>{
+    buildReport();
+    window.print();
+  });
+
+  function esc(s){ return (s||"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])); }
+
+  function buildReport(){
+    const client = esc(document.getElementById("m-client").value) || "—";
+    const ibhis  = esc(document.getElementById("m-ibhis").value)  || "—";
+    const dateV  = document.getElementById("m-date").value;
+    const date   = dateV ? new Date(dateV+"T00:00:00").toLocaleDateString("en-US",{year:"numeric",month:"long",day:"numeric"}) : "—";
+    const rater  = esc(document.getElementById("m-rater").value)  || "—";
+
+    const sums={P:0,N:0,G:0};
+    let body="";
+    Object.keys(ITEMS).forEach(key=>{
+      const sc=ITEMS[key];
+      sc.items.forEach(([code,label])=>{
+        const sel=selects.find(s=>s.dataset.code===code);
+        const v=parseInt(sel.value,10);
+        if(v) sums[key]+=v;
+        const disp = v ? `${v}` : "—";
+        body+=`<tr><td>${code}</td><td>${esc(label)}</td><td class="sc">${disp}</td></tr>`;
+      });
+      const subName = key==="P"?"Positive subtotal":key==="N"?"Negative subtotal":"General subtotal";
+      body+=`<tr class="sub"><td></td><td>${subName}</td><td class="sc">${sums[key]}</td></tr>`;
+    });
+    const total=sums.P+sums.N+sums.G, comp=sums.P-sums.N;
+    const generated=new Date().toLocaleString("en-US");
+
+    document.getElementById("report").innerHTML=`
+      <div class="rep-head">
+        <div class="rep-seal">DMH</div>
+        <div>
+          <h1>PANSS Assessment Record</h1>
+          <p>LA County Department of Mental Health &middot; HOME Recovery and Wellness</p>
+        </div>
+      </div>
+      <div class="rep-meta">
+        <div><span>Client</span><span>${client}</span></div>
+        <div><span>IBHIS #</span><span>${ibhis}</span></div>
+        <div><span>Date of assessment</span><span>${date}</span></div>
+        <div><span>Rater</span><span>${rater}</span></div>
+      </div>
+      <table class="rep">
+        <thead><tr><th style="width:46px">Item</th><th>Symptom</th><th class="sc">Score</th></tr></thead>
+        <tbody>${body}</tbody>
+      </table>
+      <div class="rep-summary">
+        <div><div class="k">Positive</div><div class="v">${sums.P}</div><div class="m">/ 49</div></div>
+        <div><div class="k">Negative</div><div class="v">${sums.N}</div><div class="m">/ 49</div></div>
+        <div><div class="k">General</div><div class="v">${sums.G}</div><div class="m">/ 112</div></div>
+        <div><div class="k">Composite</div><div class="v">${comp>0?"+":""}${comp}</div><div class="m">P − N</div></div>
+        <div class="total"><div class="k">Total</div><div class="v">${total}</div><div class="m">/ 210</div></div>
+      </div>
+      <div class="sign">
+        <div>Rater signature</div>
+        <div>Date</div>
+      </div>
+      <div class="rep-foot">
+        Generated ${generated}. Scores reflect the 30-item PANSS (7-point item scoring). Item anchor descriptions are not reproduced here; refer to the published PANSS manual for rating criteria. This record contains no data beyond what was entered above.
+      </div>`;
+  }
+})();
+</script>
+</body>
+</html>
