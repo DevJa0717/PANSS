@@ -1,6 +1,6 @@
 // Service worker: makes the tool load offline and installable.
 // It caches only the app's own static files. Form entries never leave the page.
-const CACHE = "panss-v1";
+const CACHE = "panss-v2";
 const ASSETS = ["./", "index.html", "manifest.webmanifest", "icons/icon.svg", "icons/icon-180.png", "icons/icon-192.png", "icons/icon-512.png"];
 
 self.addEventListener("install", (e) => {
