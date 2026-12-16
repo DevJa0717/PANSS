@@ -184,30 +184,31 @@
     header.banner, .privacy, .gate, .meta, .layout, .actions, .legend{display:none !important}
     .wrap{padding:0;max-width:none}
     #report{display:block}
-    @page{margin:14mm 16mm}
+    @page{size:letter portrait;margin:10mm 14mm}
+    *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
     .rep-head{display:flex;align-items:center;gap:12px;border-bottom:2px solid #12283d;padding-bottom:10px;margin-bottom:6px}
     .rep-seal{width:42px;height:42px;border:3px solid #f3f9fa;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:12px;color:#12283d}
     .rep-head h1{margin:0;font-size:14pt;color:#12283d}
     .rep-head p{margin:1px 0 0;font-size:8.5pt;color:#444}
-    .rep-meta{display:grid;grid-template-columns:repeat(2,1fr);gap:2px 24px;font-size:10pt;margin:10px 0 12px}
+    .rep-meta{display:grid;grid-template-columns:repeat(2,1fr);gap:2px 24px;font-size:10pt;margin:8px 0 8px}
     .rep-meta div{border-bottom:1px solid #ccc;padding:4px 0;display:flex;justify-content:space-between}
     .rep-meta span:first-child{color:#555;text-transform:uppercase;font-size:8pt;letter-spacing:.5px}
     .rep-meta span:last-child{font-weight:600}
-    table.rep{width:100%;border-collapse:collapse;font-size:9.5pt;margin-bottom:10px}
+    table.rep{width:100%;table-layout:fixed;line-height:1.2;border-collapse:collapse;font-size:9.5pt;margin-bottom:10px}
     table.rep th{background:#12283d;color:#fff;text-align:left;padding:4px 7px;font-size:8pt;text-transform:uppercase;letter-spacing:.4px}
-    table.rep td{padding:3px 7px;border-bottom:1px solid #e2e2e2}
-    table.rep td.sc{text-align:center;font-weight:700;width:42px;font-variant-numeric:tabular-nums}
+    table.rep td{padding:1.5px 7px;border-bottom:1px solid #e2e2e2}
+    table.rep .sc{text-align:center;font-weight:700;width:52px;font-variant-numeric:tabular-nums}
     table.rep tr.sub td{background:#f1f4f7;font-weight:700;border-top:1px solid #b9c4cf;border-bottom:1px solid #b9c4cf}
-    .rep-summary{display:flex;gap:0;border:1.5px solid #12283d;border-radius:4px;overflow:hidden;margin:6px 0 16px}
-    .rep-summary div{flex:1;padding:8px 6px;text-align:center;border-right:1px solid #ccd}
-    .rep-summary div:last-child{border-right:0}
+    .rep-summary{break-inside:avoid;display:flex;gap:0;border:1.5px solid #12283d;border-radius:4px;overflow:hidden;margin:6px 0 16px}
+    .rep-summary > div{flex:1;padding:8px 6px;text-align:center;border-right:1px solid #ccd}
+    .rep-summary > div:last-child{border-right:0}
     .rep-summary .k{font-size:7.5pt;text-transform:uppercase;letter-spacing:.5px;color:#555}
     .rep-summary .v{font-size:16pt;font-weight:700;color:#12283d;font-variant-numeric:tabular-nums}
     .rep-summary .m{font-size:8pt;color:#777}
     .rep-summary .total{background:#fbf6ea}
-    .sign{display:flex;gap:40px;margin-top:26px;font-size:9.5pt}
+    .sign{break-inside:avoid;display:flex;gap:40px;margin-top:18px;font-size:9.5pt}
     .sign div{flex:1;border-top:1px solid #000;padding-top:4px;color:#444}
-    .rep-foot{margin-top:18px;font-size:7.5pt;color:#777;border-top:1px solid #ccc;padding-top:6px}
+    .rep-foot{margin-top:8px;font-size:7.5pt;color:#777;border-top:1px solid #ccc;padding-top:6px}
   }
 </style>
 </head>
