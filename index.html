@@ -3,6 +3,15 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data:; manifest-src 'self'; worker-src 'self'; connect-src 'self'; form-action 'none'; base-uri 'none'">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#1c3d5a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="PANSS">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
 <title>PANSS Scoring Tool</title>
 <style>
   :root{
@@ -47,7 +56,7 @@
 
   .privacy{
     background:#fff7e8;border:1px solid #ecd9ad;color:#7a5a16;
-    font: size 16px;padding:8px 14px;border-radius:6px;margin:18px 0 4px;
+    font-size:16px;padding:8px 14px;border-radius:6px;margin:18px 0 4px;
   }
 /* ---- gate ---- */
   .gate{display:flex;align-items:flex-start; gap:10px; 
@@ -221,7 +230,7 @@
     No information entered in this tool is saved or transmitted automatically. 
     It will only exist in your browser until you close the window or refresh the page. In order to keep this information, 
     you must download the PDF Report and save it to your county computer or phone. By using this tool, you are acknowledging 
-    that you are in compliance with relevant LAC policies and procedures and that the owner pf the domain, and DNS host are not to
+    that you are in compliance with relevant LAC policies and procedures and that the owner of the domain, and DNS host are not to
     be found liable for any misuse (past, present, or future) of this tool for purposes other than intended and agreed upon herein.
   </div>
 <label class="gate">
@@ -288,7 +297,7 @@
   var protectedEl = document.getElementById("protected");
   ack.addEventListener("change", function(){
     protectedEl.hidden = !this.checked;
-    if(this.checked){ document.getEleementById("m-client").focus(); }
+    if(this.checked){ document.getElementById("m-client").focus(); }
   });
   const ITEMS = {
     P: { name:"Positive Scale", min:7, max:49, items:[
@@ -738,6 +747,12 @@
       </div>`;
   }
 })();
+</script>
+<script>
+// Offline support: caches only the app's own static files. Nothing typed into the form is stored or sent.
+if ("serviceWorker" in navigator && location.protocol === "https:") {
+  navigator.serviceWorker.register("sw.js").catch(function(){});
+}
 </script>
 </body>
 </html>
