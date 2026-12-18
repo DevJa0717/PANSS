@@ -685,8 +685,29 @@
   // ---- build + print report ----
   document.getElementById("btn-pdf").addEventListener("click",()=>{
     buildReport();
+    // Inside an embed (e.g. a SharePoint page), the frame may not be allowed to print.
+    // Open the report in its own window and print from there instead.
+    let framed = true;
+    try { framed = window.self !== window.top; } catch(e) {}
+    if(framed && printInNewWindow()) return;
     window.print();
   });
+
+  function printInNewWindow(){
+    let w = null;
+    try { w = window.open("", "_blank"); } catch(e) {}
+    if(!w) return false;
+    const css = Array.from(document.querySelectorAll("style")).map(s=>s.textContent).join("\n")
+      .replace(/@media\s+print\s*\{/g, "@media all{");
+    w.document.open();
+    w.document.write('<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><title>PANSS Assessment Record</title><style>'
+      + css + '\nbody{max-width:8.5in;margin:0 auto;padding:0 14mm}</style></head><body><div class="wrap">'
+      + document.getElementById("report").outerHTML + '</div></body></html>');
+    w.document.close();
+    w.focus();
+    setTimeout(function(){ try { w.print(); } catch(e) {} }, 250);
+    return true;
+  }
 
   function esc(s){ return (s||"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])); }
 
