@@ -685,28 +685,196 @@
   // ---- build + print report ----
   document.getElementById("btn-pdf").addEventListener("click",()=>{
     buildReport();
-    // Inside an embed (e.g. a SharePoint page), the frame may not be allowed to print.
-    // Open the report in its own window and print from there instead.
+    // Inside an embed (e.g. a SharePoint page) the frame may not be allowed to open
+    // the print dialog. If printing is blocked, build the PDF in the page and download it.
     let framed = true;
     try { framed = window.self !== window.top; } catch(e) {}
-    if(framed && printInNewWindow()) return;
-    window.print();
+    if(!framed){ window.print(); return; }
+    const t0 = Date.now();
+    try { window.print(); } catch(e) {}
+    if(Date.now() - t0 > 400) return; // the print dialog was shown
+    try {
+      downloadPdf();
+      showPrintNote("Printing is blocked on this page, so the PDF was downloaded instead. Check your Downloads folder. If nothing downloaded, open this tool in its own browser tab.");
+    } catch(e) {
+      showPrintNote("Printing and downloads are blocked on this page. Open this tool in its own browser tab to save the PDF.");
+    }
   });
 
-  function printInNewWindow(){
-    let w = null;
-    try { w = window.open("", "_blank"); } catch(e) {}
-    if(!w) return false;
-    const css = Array.from(document.querySelectorAll("style")).map(s=>s.textContent).join("\n")
-      .replace(/@media\s+print\s*\{/g, "@media all{");
-    w.document.open();
-    w.document.write('<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><title>PANSS Assessment Record</title><style>'
-      + css + '\nbody{max-width:8.5in;margin:0 auto;padding:0 14mm}</style></head><body><div class="wrap">'
-      + document.getElementById("report").outerHTML + '</div></body></html>');
-    w.document.close();
-    w.focus();
-    setTimeout(function(){ try { w.print(); } catch(e) {} }, 250);
-    return true;
+  // ---- built-in PDF (used when the page is embedded and printing is blocked) ----
+  const HELV = [278,278,355,556,556,889,667,191,333,333,389,584,278,333,278,278,556,556,556,556,556,556,556,556,556,556,278,278,584,584,584,556,1015,667,667,722,722,667,611,778,722,278,500,667,556,833,722,778,667,778,722,667,611,722,667,944,667,667,611,278,278,278,469,556,333,556,556,500,556,556,278,556,556,222,222,500,222,833,556,556,556,556,333,500,278,556,500,722,500,500,500,334,260,334,584];
+  const WIN = {"\u2014":0x97,"\u2013":0x96,"\u00b7":0xb7,"\u2212":0x2d,"\u2019":0x92,"\u2018":0x91,"\u201c":0x93,"\u201d":0x94,"\u2022":0x95};
+  function pdfBytes(str){
+    const out=[];
+    for(const ch of str){
+      const c=ch.codePointAt(0);
+      if(WIN[ch]) out.push(WIN[ch]);
+      else if(c<256) out.push(c);
+      else out.push(0x3f);
+    }
+    return out;
+  }
+  function textWidth(str,size,bold){
+    let w=0;
+    for(const ch of str){
+      const c=ch.codePointAt(0);
+      w += (c>=32&&c<=126) ? HELV[c-32] : (ch==="\u2014"?1000:556);
+    }
+    return w*size/1000*(bold?1.06:1);
+  }
+  function pdfStr(str){
+    return "("+pdfBytes(str).map(b=>{
+      if(b===0x28||b===0x29||b===0x5c) return "\\"+String.fromCharCode(b);
+      if(b<32||b>126) return "\\"+b.toString(8).padStart(3,"0");
+      return String.fromCharCode(b);
+    }).join("")+")";
+  }
+  function hexRgb(h){ const n=parseInt(h.slice(1),16); return [(n>>16&255)/255,(n>>8&255)/255,(n&255)/255].map(v=>v.toFixed(3)).join(" "); }
+
+  function buildPdf(){
+    const W=612, H=792, M=40;
+    const ops=[];
+    const y=v=>(H-v).toFixed(2);
+    function text(s,x,top,size,opt){
+      opt=opt||{};
+      const bold=!!opt.bold; let tx=x;
+      if(opt.align==="right") tx=x-textWidth(s,size,bold);
+      if(opt.align==="center") tx=x-textWidth(s,size,bold)/2;
+      ops.push(`BT ${hexRgb(opt.color||"#000000")} rg /${bold?"F2":"F1"} ${size} Tf ${tx.toFixed(2)} ${y(top+size*0.8)} Td ${pdfStr(s)} Tj ET`);
+    }
+    function rect(x,top,w,h,fill,stroke,lw){
+      ops.push(`q ${fill?hexRgb(fill)+" rg ":""}${stroke?hexRgb(stroke)+" RG "+(lw||1)+" w ":""}${x.toFixed(2)} ${y(top+h)} ${w.toFixed(2)} ${h.toFixed(2)} re ${fill&&stroke?"B":fill?"f":"S"} Q`);
+    }
+    function line(x1,top1,x2,top2,color,lw){
+      ops.push(`q ${hexRgb(color||"#000000")} RG ${lw||0.75} w ${x1.toFixed(2)} ${y(top1)} m ${x2.toFixed(2)} ${y(top2)} l S Q`);
+    }
+    function circle(cx,cy,r,color,lw){
+      const k=0.5523*r, Y=H-cy;
+      ops.push(`q ${hexRgb(color)} RG ${lw} w ${(cx+r).toFixed(2)} ${Y.toFixed(2)} m `
+        +`${(cx+r).toFixed(2)} ${(Y+k).toFixed(2)} ${(cx+k).toFixed(2)} ${(Y+r).toFixed(2)} ${cx.toFixed(2)} ${(Y+r).toFixed(2)} c `
+        +`${(cx-k).toFixed(2)} ${(Y+r).toFixed(2)} ${(cx-r).toFixed(2)} ${(Y+k).toFixed(2)} ${(cx-r).toFixed(2)} ${Y.toFixed(2)} c `
+        +`${(cx-r).toFixed(2)} ${(Y-k).toFixed(2)} ${(cx-k).toFixed(2)} ${(Y-r).toFixed(2)} ${cx.toFixed(2)} ${(Y-r).toFixed(2)} c `
+        +`${(cx+k).toFixed(2)} ${(Y-r).toFixed(2)} ${(cx+r).toFixed(2)} ${(Y-k).toFixed(2)} ${(cx+r).toFixed(2)} ${Y.toFixed(2)} c S Q`);
+    }
+    function wrap(s,size,maxW){
+      const words=s.split(" "), lines=[]; let cur="";
+      words.forEach(w=>{ const t=cur?cur+" "+w:w; if(textWidth(t,size)>maxW&&cur){lines.push(cur);cur=w;} else cur=t; });
+      if(cur) lines.push(cur); return lines;
+    }
+
+    const NAVY="#12283d", GREY="#555555", RULE="#cccccc";
+    const val=id=>document.getElementById(id).value.trim();
+    const dateV=val("m-date");
+    const meta=[["Client",val("m-client")||"\u2014"],["IBHIS Number",val("m-ibhis")||"\u2014"],
+      ["Date of assessment",dateV?new Date(dateV+"T00:00:00").toLocaleDateString("en-US",{year:"numeric",month:"long",day:"numeric"}):"\u2014"],
+      ["Rater",val("m-rater")||"\u2014"]];
+
+    // header
+    circle(M+16,M+16,15,"#d0d7de",2);
+    text("DMH",M+16,M+12,8,{bold:true,align:"center",color:NAVY});
+    text("PANSS Assessment Record",M+42,M+3,14,{bold:true,color:NAVY});
+    text("LA County Department of Mental Health \u00b7 HOME Recovery and Wellness",M+42,M+21,8.5,{color:"#444444"});
+    line(M,M+38,W-M,M+38,NAVY,1.5);
+
+    // meta
+    let top=M+46; const colW=(W-2*M-24)/2;
+    meta.forEach((m,i)=>{
+      const x=M+(i%2)*(colW+24), t=top+Math.floor(i/2)*20;
+      text(m[0].toUpperCase(),x,t+4,7,{color:GREY});
+      text(m[1],x+colW,t+3,9.5,{bold:true,align:"right"});
+      line(x,t+18,x+colW,t+18,RULE,0.75);
+    });
+    top+=48;
+
+    // table
+    const rowH=14.4, scX=W-M-21;
+    rect(M,top,W-2*M,rowH,NAVY);
+    text("ITEM",M+6,top+4.5,7,{bold:true,color:"#ffffff"});
+    text("SYMPTOM",M+44,top+4.5,7,{bold:true,color:"#ffffff"});
+    text("SCORE",scX,top+4.5,7,{bold:true,color:"#ffffff",align:"center"});
+    top+=rowH;
+    const sums={P:0,N:0,G:0};
+    Object.keys(ITEMS).forEach(key=>{
+      ITEMS[key].items.forEach(([code,label])=>{
+        const v=parseInt(selects.find(s=>s.dataset.code===code).value,10);
+        if(v) sums[key]+=v;
+        text(code,M+6,top+3.5,9);
+        text(label,M+44,top+3.5,9);
+        text(v?String(v):"\u2014",scX,top+3.5,9,{bold:true,align:"center"});
+        line(M,top+rowH,W-M,top+rowH,"#e2e2e2",0.5);
+        top+=rowH;
+      });
+      rect(M,top,W-2*M,rowH,"#f1f4f7");
+      line(M,top,W-M,top,"#b9c4cf",0.75); line(M,top+rowH,W-M,top+rowH,"#b9c4cf",0.75);
+      text(key==="P"?"Positive subtotal":key==="N"?"Negative subtotal":"General subtotal",M+44,top+3.5,9,{bold:true});
+      text(String(sums[key]),scX,top+3.5,9,{bold:true,align:"center"});
+      top+=rowH;
+    });
+
+    // summary
+    top+=10;
+    const comp=sums.P-sums.N, total=sums.P+sums.N+sums.G;
+    const boxes=[["POSITIVE",sums.P,"/ 49"],["NEGATIVE",sums.N,"/ 49"],["GENERAL",sums.G,"/ 112"],
+      ["COMPOSITE",(comp>0?"+":"")+comp,"P - N"],["TOTAL",total,"/ 210"]];
+    const bw=(W-2*M)/5, bh=54;
+    rect(M+4*bw,top,bw,bh,"#fbf6ea");
+    boxes.forEach((b,i)=>{
+      const cx=M+i*bw+bw/2;
+      if(i) line(M+i*bw,top,M+i*bw,top+bh,"#ccccdd",0.75);
+      text(b[0],cx,top+8,6.5,{align:"center",color:GREY});
+      text(String(b[1]),cx,top+20,16,{bold:true,align:"center",color:NAVY});
+      text(b[2],cx,top+41,7,{align:"center",color:"#777777"});
+    });
+    rect(M,top,W-2*M,bh,null,NAVY,1.2);
+    top+=bh+28;
+
+    // signature
+    const sw=(W-2*M-30)/2;
+    line(M,top,M+sw,top,"#000000",0.75); line(M+sw+30,top,W-M,top,"#000000",0.75);
+    text("Rater signature",M,top+4,9,{color:"#444444"}); text("Date",M+sw+30,top+4,9,{color:"#444444"});
+    top+=26;
+
+    // footer
+    line(M,top,W-M,top,RULE,0.5); top+=6;
+    wrap("Generated "+new Date().toLocaleString("en-US")+". Scores reflect the 30-item PANSS (7-point item scoring). Item anchor descriptions are not reproduced here; refer to the published PANSS manual for rating criteria. This record contains no data beyond what was entered above.",7,W-2*M)
+      .forEach(l=>{ text(l,M,top,7,{color:"#777777"}); top+=9; });
+
+    // assemble
+    const content=ops.join("\n");
+    const objs=[
+      "<< /Type /Catalog /Pages 2 0 R >>",
+      "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+      `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${W} ${H}] /Resources << /Font << /F1 4 0 R /F2 5 0 R >> >> /Contents 6 0 R >>`,
+      "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>",
+      "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>",
+      `<< /Length ${content.length} >>\nstream\n${content}\nendstream`
+    ];
+    let pdf="%PDF-1.4\n"; const offs=[];
+    objs.forEach((o,i)=>{ offs.push(pdf.length); pdf+=`${i+1} 0 obj\n${o}\nendobj\n`; });
+    const xref=pdf.length;
+    pdf+=`xref\n0 ${objs.length+1}\n0000000000 65535 f \n`+offs.map(o=>String(o).padStart(10,"0")+" 00000 n \n").join("");
+    pdf+=`trailer\n<< /Size ${objs.length+1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`;
+    const bytes=new Uint8Array(pdf.length);
+    for(let i=0;i<pdf.length;i++) bytes[i]=pdf.charCodeAt(i)&255;
+    return new Blob([bytes],{type:"application/pdf"});
+  }
+
+  function downloadPdf(){
+    const url=URL.createObjectURL(buildPdf());
+    const a=document.createElement("a");
+    const d=document.getElementById("m-date").value || new Date().toISOString().slice(0,10);
+    a.href=url; a.download="PANSS-"+d+".pdf";
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(()=>URL.revokeObjectURL(url),60000);
+  }
+
+  function showPrintNote(msg){
+    let n=document.getElementById("print-note");
+    if(!n){
+      n=document.createElement("div"); n.id="print-note"; n.className="legend"; n.setAttribute("role","status");
+      document.querySelector(".actions").insertAdjacentElement("afterend",n);
+    }
+    n.textContent=msg;
   }
 
   function esc(s){ return (s||"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])); }
