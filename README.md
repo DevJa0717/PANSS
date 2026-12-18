@@ -19,3 +19,7 @@ For a custom domain, add it under **Settings → Pages → Custom domain** and p
 ## Run locally
 
 Open `index.html` in a browser, or run `python3 -m http.server` in this folder and go to http://localhost:8000.
+
+## Archive
+
+Earlier versions of the page are kept in `archive/` (not deployed to the site). `archive/index-2026-12-16.html` is the version that was live before the SharePoint print fix.

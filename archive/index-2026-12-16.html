@@ -1,0 +1,758 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data:; manifest-src 'self'; worker-src 'self'; connect-src 'self'; form-action 'none'; base-uri 'none'">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#1c3d5a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="PANSS">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<title>PANSS Scoring Tool</title>
+<style>
+  :root{
+    --ink:#16202b;
+    --navy:#1c3d5a;
+    --navy-deep:#12283d;
+    --slate:#5b6b7b;
+    --line:#dde3ea;
+    --surface:#f5f7f9;
+    --card:#ffffff;
+    --band:#d0cbfa;
+    --accent:#1c6e8c;
+    /* severity ramp for scores 4-7*/
+    --s4:#dfe8fd; --s5:#fbe7c6; --s6:#f6d2a8; --s7:#eeb98a;
+  }
+  *{box-sizing:border-box}
+  html{-webkit-text-size-adjust:100%}
+  body{
+    margin:0;
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    color:var(--ink);
+    background:var(--surface);
+    line-height:1.45;
+    font-size:15px;
+  }
+  .wrap{max-width:1180px;margin:0 auto;padding:0 20px 80px}
+
+  /* ---- banner ---- */
+  header.banner{
+    background:linear-gradient(180deg,var(--navy) 0%,var(--navy-deep) 100%);
+    color:#fff;
+    border-bottom:5px solid var(--band);
+  }
+  .banner-inner{max-width:1180px;margin:0 auto;padding:18px 20px;display:flex;align-items:center;gap:16px}
+  .seal{
+    width:50px;height:50px;flex:0 0 50px;border-radius:50%;
+    border:2px solid var(--band);display:flex;align-items:center;justify-content:center;
+    font-weight:700;font-size:13px;letter-spacing:.5px;color:var(--band);
+  }
+  .banner h1{margin:0;font-size:18px;font-weight:650;letter-spacing:.2px}
+  .banner p{margin:2px 0 0;font-size:12.5px;color:#c5d4e2;letter-spacing:.3px}
+
+  .privacy{
+    background:#fff7e8;border:1px solid #ecd9ad;color:#7a5a16;
+    font-size:16px;padding:8px 14px;border-radius:6px;margin:18px 0 4px;
+  }
+/* ---- gate ---- */
+  .gate{display:flex;align-items:flex-start; gap:10px; 
+    background:var(--card);border:1px solid var(--band); border-radius:10px; padding:12px 14px; margin:10px 0 4px; font-size:14px; cursor:pointer;}
+    .gate input{margin-top:2px;flex:0 0 auto; width:17px; height:17px; cursor:pointer}
+    .gate span{line-height:1.5; flex:1 1 auto; cursor:pointer}
+    #protected[hidden]{display:none}
+  
+    /* ---- meta ---- */
+  .meta{
+    background:var(--card);border:1px solid var(--line);border-radius:10px;
+    padding:16px 18px;margin-top:14px;
+    display:grid;grid-template-columns:repeat(4,1fr);gap:14px;
+  }
+  .field{display:flex;flex-direction:column;gap:4px}
+  .field label{font-size:11px;text-transform:uppercase;letter-spacing:.6px;color:var(--slate);font-weight:600}
+  .field input{
+    border:1px solid var(--line);border-radius:6px;padding:8px 10px;font-size:14px;
+    font-family:inherit;color:var(--ink);background:#fcfdfe;
+  }
+  .field input:focus{outline:2px solid var(--accent);outline-offset:1px;border-color:transparent}
+
+  .layout{display:grid;grid-template-columns:1fr 320px;gap:22px;margin-top:22px;align-items:start}
+
+  /* ---- scale cards ---- */
+  .scale{background:var(--card);border:1px solid var(--line);border-radius:10px;margin-bottom:18px}
+  .scale-head{
+    display:flex;align-items:baseline;justify-content:space-between;
+    padding:13px 18px;border-bottom:1px solid var(--line);background:#fbfcfd;
+  }
+  .scale-head h2{margin:0;font-size:15px;font-weight:650;color:var(--navy)}
+  .scale-head .rng{font-size:12px;color:var(--slate);font-variant-numeric:tabular-nums}
+
+  .item{
+    display:grid;grid-template-columns:46px 1fr 92px;align-items:center;gap:10px;
+    padding:7px 18px;border-bottom:1px solid #eef2f5;
+  }
+  .item:last-child{border-bottom:0}
+  .code{font-weight:700;color:var(--navy);font-size:13px;font-variant-numeric:tabular-nums}
+  .lbl{font-size:13.5px;color:var(--ink)}
+  select.score{
+    width:100%;padding:6px 6px;border:1px solid var(--line);border-radius:6px;
+    font-family:inherit;font-size:14px;background:#fff;color:var(--ink);
+    font-variant-numeric:tabular-nums;cursor:pointer;
+  }
+  select.score:focus{outline:2px solid var(--accent);outline-offset:1px}
+  select.score[data-v="4"]{background:var(--s4)}
+  select.score[data-v="5"]{background:var(--s5)}
+  select.score[data-v="6"]{background:var(--s6)}
+  select.score[data-v="7"]{background:var(--s7)}
+
+  /* ---- Tool-Tips ----*/
+  .info{position:relative; display: inline-flex; align-items: center; justify-content: center; width:15px; height: 15px; margin-left: 6px; border-radius: 50%; border: 1px solid var(--slate);
+  color: var(--slate); font-size:10px; font-weight: 700; font-style: italic; cursor: help; vertical-align: middle;}
+  .info:focus{outline: 2px solid var(--accent); outline-offset:1px}
+  .tip{position:absolute; bottom:calc(100% + 8px); left:50%; transform:translateX(-50%); width:300px; background:var(--navy-deep); color:#fff; font-size: 11.5px; font-weight: 400; font-style: normal;
+  line-height: 1.45; text-align: left; padding: 9px 11px; border-radius: 7px; box-shadow: 0 6px 18px rgba(0,0,0,.22); opacity:0; visibility:hidden; transition: opacity .12s ease; z-index:20; pointer-events: none;}
+  .tip::after{content:""; position: absolute; top: 100%; left: 50%; transform: translateX(-50%); border: 6px solid transparent; border-top-color: var(--navy-deep)}
+  .info:hover .tip, .info:focus .tip{opacity:1; visibility: visible}
+  .tip-levels{margin:0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 5px}
+  .tip-levels li{font-size:11.5px; line-height: 1.4}
+  .tip-levels b{color: #f0e1bc; font-weight: 600}
+
+  /* ---- ledger (signature element) ---- */
+  .ledger{position:sticky;top:18px}
+  .ledger-card{background:var(--card);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+  .ledger-card h2{
+    margin:0;padding:13px 18px;font-size:13px;text-transform:uppercase;letter-spacing:.7px;
+    color:#fff;background:var(--navy);font-weight:600;
+  }
+  .row{padding:13px 18px;border-bottom:1px solid #eef2f5}
+  .row .top{display:flex;justify-content:space-between;align-items:baseline}
+  .row .name{font-size:12px;text-transform:uppercase;letter-spacing:.5px;color:var(--slate);font-weight:600}
+  .row .val{font-variant-numeric:tabular-nums;font-weight:700;color:var(--ink)}
+  .row .val .big{font-size:26px;letter-spacing:-.5px}
+  .row .val .max{font-size:13px;color:var(--slate);font-weight:600}
+  .bar{height:5px;background:#eef2f5;border-radius:3px;margin-top:9px;overflow:hidden}
+  .bar > span{display:block;height:100%;width:0;background:var(--accent);transition:width .18s ease}
+  .row.total{background:#f8f6f1;border-bottom:0}
+  .row.total .name{color:var(--navy-deep)}
+  .row.total .val .big{font-size:34px;color:var(--navy-deep)}
+  .row.total .bar > span{background:var(--navy-deep)}
+  .row.composite .val .big{font-size:22px}
+    .row.composite .bar{position: relative}
+    .row.composite .bar > span{position: absolute; top: 0; height:100%; width: 0; transition: width .18s ease,left .18s ease}
+    .row.composite .bar::after{content:""; position: absolute; left:50%; top:-2px; bottom:-2px; width:1px; background:var(--slate); opacity: 0.45;}
+  .progress{padding:11px 18px;font-size:12.5px;color:var(--slate);background:#fbfcfd;border-top:1px solid var(--line)}
+  .progress b{color:var(--ink);font-variant-numeric:tabular-nums}
+  .progress.done{color:#1f7a4d}
+  .progress.done b{color:#1f7a4d}
+
+  .actions{display:flex;gap:10px;margin-top:14px}
+  button{
+    font-family:inherit;font-size:14px;font-weight:600;border-radius:8px;
+    padding:11px 14px;cursor:pointer;border:1px solid transparent;flex:1;
+  }
+  .btn-pdf{background:var(--navy);color:#fff}
+  .btn-pdf:hover{background:var(--navy-deep)}
+  .btn-reset{background:#fff;color:var(--slate);border-color:var(--line)}
+  .btn-reset:hover{background:#f1f4f7}
+
+  .legend{font-size:11.5px;color:var(--slate);margin-top:14px;line-height:1.6}
+  .legend b{color:var(--ink)}
+
+  /* ---- print report (hidden on screen) ---- */
+  #report{display:none}
+
+  @media (max-width:900px){
+    .meta{grid-template-columns:repeat(2,1fr)}
+    .layout{grid-template-columns:1fr}
+    .ledger{position:static}
+  }
+  @media (max-width:520px){
+    .meta{grid-template-columns:1fr}
+    .item{grid-template-columns:42px 1fr 84px}
+  }
+
+  @media (prefers-reduced-motion:reduce){
+    .bar > span{transition:none}
+  }
+
+  /* ===== PRINT ===== */
+  @media print{
+    body{background:#fff;font-size:11pt;color:#000}
+    header.banner, .privacy, .gate, .meta, .layout, .actions, .legend{display:none !important}
+    .wrap{padding:0;max-width:none}
+    #report{display:block}
+    @page{margin:14mm 16mm}
+    .rep-head{display:flex;align-items:center;gap:12px;border-bottom:2px solid #12283d;padding-bottom:10px;margin-bottom:6px}
+    .rep-seal{width:42px;height:42px;border:3px solid #f3f9fa;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:12px;color:#12283d}
+    .rep-head h1{margin:0;font-size:14pt;color:#12283d}
+    .rep-head p{margin:1px 0 0;font-size:8.5pt;color:#444}
+    .rep-meta{display:grid;grid-template-columns:repeat(2,1fr);gap:2px 24px;font-size:10pt;margin:10px 0 12px}
+    .rep-meta div{border-bottom:1px solid #ccc;padding:4px 0;display:flex;justify-content:space-between}
+    .rep-meta span:first-child{color:#555;text-transform:uppercase;font-size:8pt;letter-spacing:.5px}
+    .rep-meta span:last-child{font-weight:600}
+    table.rep{width:100%;border-collapse:collapse;font-size:9.5pt;margin-bottom:10px}
+    table.rep th{background:#12283d;color:#fff;text-align:left;padding:4px 7px;font-size:8pt;text-transform:uppercase;letter-spacing:.4px}
+    table.rep td{padding:3px 7px;border-bottom:1px solid #e2e2e2}
+    table.rep td.sc{text-align:center;font-weight:700;width:42px;font-variant-numeric:tabular-nums}
+    table.rep tr.sub td{background:#f1f4f7;font-weight:700;border-top:1px solid #b9c4cf;border-bottom:1px solid #b9c4cf}
+    .rep-summary{display:flex;gap:0;border:1.5px solid #12283d;border-radius:4px;overflow:hidden;margin:6px 0 16px}
+    .rep-summary div{flex:1;padding:8px 6px;text-align:center;border-right:1px solid #ccd}
+    .rep-summary div:last-child{border-right:0}
+    .rep-summary .k{font-size:7.5pt;text-transform:uppercase;letter-spacing:.5px;color:#555}
+    .rep-summary .v{font-size:16pt;font-weight:700;color:#12283d;font-variant-numeric:tabular-nums}
+    .rep-summary .m{font-size:8pt;color:#777}
+    .rep-summary .total{background:#fbf6ea}
+    .sign{display:flex;gap:40px;margin-top:26px;font-size:9.5pt}
+    .sign div{flex:1;border-top:1px solid #000;padding-top:4px;color:#444}
+    .rep-foot{margin-top:18px;font-size:7.5pt;color:#777;border-top:1px solid #ccc;padding-top:6px}
+  }
+</style>
+</head>
+<body>
+
+<header class="banner">
+  <div class="banner-inner">
+    <div class="seal">R & W</div>
+    <div>
+      <h1>PANSS Scoring Tool</h1>
+      <p>Positive and Negative Syndrome Scale &middot; HOME Recovery and Wellness</p>
+    </div>
+  </div>
+</header>
+
+<div class="wrap">
+
+  <div class="privacy">
+    <strong> IMPORTANT!</strong> <br>
+    No information entered in this tool is saved or transmitted automatically. 
+    It will only exist in your browser until you close the window or refresh the page. In order to keep this information, 
+    you must download the PDF Report and save it to your county computer or phone. By using this tool, you are acknowledging 
+    that you are in compliance with relevant LAC policies and procedures and that the owner of the domain, and DNS host are not to
+    be found liable for any misuse (past, present, or future) of this tool for purposes other than intended and agreed upon herein.
+  </div>
+<label class="gate">
+  <input type="checkbox" id="ack" required>
+  <span>I acknowledge and agree that no information will automatically be stored, and that I am complying with LAC, and DMH policy and procedures for PHI.</span>
+</label>
+<div id="protected" hidden>
+  <div class="meta">
+    <div class="field"><label for="m-client">Client name</label><input id="m-client" type="text" autocomplete="off"></div>
+    <div class="field"><label for="m-ibhis">IBHIS #</label><input id="m-ibhis" type="text" autocomplete="off"></div>
+    <div class="field"><label for="m-date">Date of assessment</label><input id="m-date" type="date"></div>
+    <div class="field"><label for="m-rater">Rater</label><input id="m-rater" type="text" autocomplete="off"></div>
+  </div>
+
+  <div class="layout">
+    <div id="scales"><!-- scales --></div>
+
+    <aside class="ledger">
+      <div class="ledger-card">
+        <h2>Score ledger</h2>
+        <div class="row" data-sub="P">
+          <div class="top"><span class="name">Positive</span><span class="val"><span class="big" id="sum-P">0</span><span class="max"> / 49</span></span></div>
+          <div class="bar"><span id="bar-P"></span></div>
+        </div>
+        <div class="row" data-sub="N">
+          <div class="top"><span class="name">Negative</span><span class="val"><span class="big" id="sum-N">0</span><span class="max"> / 49</span></span></div>
+          <div class="bar"><span id="bar-N"></span></div>
+        </div>
+        <div class="row" data-sub="G">
+          <div class="top"><span class="name">General</span><span class="val"><span class="big" id="sum-G">0</span><span class="max"> / 112</span></span></div>
+          <div class="bar"><span id="bar-G"></span></div>
+        </div>
+        <div class="row composite">
+          <div class="top"><span class="name">Composite (P&minus;N)</span><span class="val"><span class="big" id="sum-C">0</span></span></div>
+          <div class="bar"><span id="bar-C"></span></div>
+        </div>
+        <div class="row total">
+          <div class="top"><span class="name">Total</span><span class="val"><span class="big" id="sum-T">0</span><span class="max"> / 210</span></span></div>
+          <div class="bar"><span id="bar-T"></span></div>
+        </div>
+        <div class="progress" id="progress">Scored <b><span id="count">0</span>/30</b> items</div>
+      </div>
+
+      <div class="actions">
+        <button class="btn-pdf" id="btn-pdf">Download PDF</button>
+        <button class="btn-reset" id="btn-reset">Reset</button>
+      </div>
+
+      <div class="legend">
+        <b>Anchors:</b> 1 absent &middot; 2 minimal &middot; 3 mild &middot; 4 moderate &middot; 5 moderate&ndash;severe &middot; 6 severe &middot; 7 extreme.<br>
+        Download PDF opens your print dialog; choose <b>Save as PDF</b> as the destination.
+      </div>
+    </aside>
+  </div>
+</div>
+</div>
+<!-- print-only report -->
+<div id="report"></div>
+
+<script>
+(function(){
+  "use strict";
+  var ack = document.getElementById("ack");
+  var protectedEl = document.getElementById("protected");
+  ack.addEventListener("change", function(){
+    protectedEl.hidden = !this.checked;
+    if(this.checked){ document.getElementById("m-client").focus(); }
+  });
+  const ITEMS = {
+    P: { name:"Positive Scale", min:7, max:49, items:[
+      ["P1","Delusions"],["P2","Conceptual disorganization"],["P3","Hallucinatory behavior"],
+      ["P4","Excitement"],["P5","Grandiosity"],["P6","Suspiciousness / persecution"],["P7","Hostility"]
+    ]},
+    N: { name:"Negative Scale", min:7, max:49, items:[
+      ["N1","Blunted affect"],["N2","Emotional withdrawal"],["N3","Poor rapport"],
+      ["N4","Passive / apathetic social withdrawal"],["N5","Difficulty in abstract thinking"],
+      ["N6","Lack of spontaneity and flow of conversation"],["N7","Stereotyped thinking"]
+    ]},
+    G: { name:"General Psychopathology Scale", min:16, max:112, items:[
+      ["G1","Somatic concern"],["G2","Anxiety"],["G3","Guilt feelings"],["G4","Tension"],
+      ["G5","Mannerisms and posturing"],["G6","Depression"],["G7","Motor retardation"],
+      ["G8","Uncooperativeness"],["G9","Unusual thought content"],["G10","Disorientation"],
+      ["G11","Poor attention"],["G12","Lack of judgment and insight"],["G13","Disturbance of volition"],
+      ["G14","Poor impulse control"],["G15","Preoccupation"],["G16","Active social avoidance"]
+    ]}
+  };
+  const ANCHOR = {1:"Absent",2:"Minimal",3:"Mild",4:"Moderate",5:"Moderate–severe",6:"Severe",7:"Extreme"};
+  
+  const LEVELS = [
+    [1, "Absent", "Symptom not present"],
+    [2, "Minimal", "Denotes questionable or subtle or suspected pathology, or it also may allude to the extreme end of the normal range."],
+    [3, "Mild", "Indicative of a symptom whose presence is clearly established but not pronounced and interferes little in day-to- day functioning."],
+    [4, "Moderate", "Characterises a symptom which, though representing a serious problem, either occurs only occasionally or intrudes on daily life only to a moderate extent."],
+    [5, "Moderate-Severe", "Indicates marked manifestations that distinctly impact on one’ s functioning but are not all-consuming and usually can be contained at will."],
+    [6, "Severe", "Represents gross pathology that is present very frequently, proves highly disruptive to one’s life, and often calls for direct supervision."],
+    [7, "Extrene", "Refers to the most serious level of psychopathology, whereby the manifestations drastically interfere in most or all major life functions, typically necessitating close supervision and assistance in many areas."]
+  ];
+
+  const ITEM_ANCHORS = {
+    "P1": [
+      "Definition does not apply.",
+      "Questionable pathology; may be at the upper extreme of normal limits.",
+      "Presence of one or two delusions which are vague, uncrystallised and not tenaciously held. Delusions do not interfere with thinking, social relations or behaviour.",
+      "Presence of either a kaleidoscopic array of poorly formed, unstable delusions or a few well-formed delusions that occasionally interfere with thinking, social relations or behaviour.",
+      "Presence of numerous well-formed delusions that are tenaciously held and occasionally interfere with thinking, social relations and behaviour.",
+      "Presence of a stable set of delusions which are crystallised, possibly systematised, tenaciously held and clearly interfere with thinking, social relations and behaviour.",
+      "Presence of a stable set of delusions which are either highly systematised or very numerous, and which dominate major facets of the patient's life. This frequently results in inappropriate and irresponsible action, which may even jeopardise the safety of the patient or others."
+    ],
+    "P2":[
+      "Definition does not apply.",
+      "Questionable pathology; may be at the upper extreme of normal limits.",
+      "Thinking is circumstantial, tangential or paralogical. There is some difficulty in directing thoughts towards a goal, and some loosening of associations may be evidenced under pressure.",
+      "Able to focus thoughts when communications are brief and structured, but becomes loose or irrelevant when dealing with more complex communications or when under minimal pressure.",
+      "Generally has difficulty in organising thoughts, as evidenced by frequent irrelevancies, disconnectedness or loosening of associations even when not under pressure.",
+      "Thinking is seriously derailed and internally inconsistent, resulting in gross irrelevancies and disruption of thought processes, which occur almost constantly.",
+      "Thoughts are disrupted to the point where the patient is incoherent. There is marked loosening of associations, which result in total failure of communication, e.g. word salad or mutism."
+    ],
+    "P3":[
+      "Definition does not apply.",
+      "Questionable pathology; may be at the upper extreme of normal limits.",
+      "One or two clearly formed but infrequent hallucinations, or else a number of vague abnormal perceptions which do not result in distortions of thinking or behaviour.",
+      "Hallucinations occur frequently but not continuously, and the patient's thinking and behaviour are only affected to a minor extent.",
+      "Hallucinations occur frequently, may involve more than one sensory modality, and tend to distort thinking and/or disrupt behaviour. Patient may have a delusional interpretation of these experiences and respond to them emotionally and, on occasion, verbally as well.",
+      "Hallucinations are present almost continuously, causing major disruption of thinking and behaviour. Patient treats these as real perceptions, and functioning is impeded by frequent emotional and verbal responses to them.",
+      "Patient is almost totally preoccupied with hallucinations, which virtually dominate thinking and behaviour. Hallucinations are provided a rigid delusional interpretation and provoke verbal and behavioural responses, including obedience to command hallucinations."
+    ],
+    "P4": [
+      "Definition does not apply",
+      "Questionable pathology; may be at the upper extreme of normal limits",
+      "Tends to be slightly agitated, hypervigilant or mildly overaroused throughout the interview, but without distinct episodes of excitement or marked mood lability. Speech may be slightly pressured.",
+      "Agitation or overarousal is clearly evident throughout the interview, affecting speech and general mobility, or episodic outbursts occur sporadically.",
+      "Significant hyperactivity or frequent outbursts of motor activity are observed, making it difficult for the patient to sit still for longer than several minutes at any given time.",
+      "Marked excitement dominates the interview, delimits attention, and to some extent affects personal functions such as eating or sleeping.",
+      "Marked excitement seriously interferes in eating and sleeping and makes interpersonal interactions virtually impossible. Acceleration of speech and motor activity may result in incoherence and exhaustion."
+    ],
+    "P5": [
+      "Definition does not apply",
+      "Questionable pathology; may be at the upper extreme of normal limits",
+      "Some expansiveness or boastfulness is evident, but without clear-cut grandiose delusions.",
+      "Feels distinctly and unrealistically superior to others. Some poorly formed delusions about special status or abilities may be present but are not acted upon.",
+      "Clear-cut delusions concerning remarkable abilities, status or power are expressed and influence attitude but not behaviour.",
+      "Clear-cut delusions of remarkable superiority involving more than one parameter (wealth, knowledge, fame, etc) are expressed, notably influence interactions and may be acted upon.",
+      "Thinking, interactions and behaviour are dominated by multiple delusions of amazing ability, wealth, knowledge, fame, power and/or moral stature, which may take on a bizarre quality."
+    ],
+    "P6": [
+      "Definition does not apply",
+      "Questionable pathology; may be at the upper extreme of normal limits",
+      "Presents a guarded or even openly distrustful attitude, but thoughts, interactions and behaviour are minimally affected.",
+      "Distrustfulness is clearly evident and intrudes on the interview and/or behaviour, but there is no evidence of persecutory delusions. Alternatively, there may be indication of loosely formed persecutory delusions, but these do not seem to affect the patient's attitude or interpersonal relations.",
+      "Patient shows marked distrustfulness, leading to major disruption of interpersonal relations, or else there are clear-cut persecutory delusions that have limited impact on interpersonal relations and behaviour.",
+      "Clear-cut pervasive delusions of persecution which may be systematised and significantly interfere in interpersonal relations.",
+      "A network of systematised persecutory delusions dominates the patient's thinking, social relations and behaviour."
+    ],
+    "P7": [
+      "Definition does not apply",
+      "Questionable pathology; may be at the upper extreme of normal limits",
+      "Indirect or restrained communication of anger, such as sarcasm, disrespect, hostile expressions and occasional irritability.",
+      "Presents an overtly hostile attitude, showing frequent irritability and direct expression of anger or resentment.",
+      "Patient is highly irritable and occasionally verbally abusive or threatening.",
+      "Uncooperativeness and verbal abuse or threats notably influence the interview and seriously impact upon social relations. Patient may be violent and destructive but is not physically assaultive towards others.",
+      "Marked anger results in extreme uncooperativeness, precluding other interactions, or in episode(s) of physical assault towards others."
+    ],
+    "N1": [
+      "Definition does not apply",
+      "Questionable pathology; may be at the upper extreme of normal limits",
+      "Changes in facial expression and communicative gestures seem to be stilted, forced, artificial or lacking in modulation.",
+      "Reduced range of facial expression and few expressive gestures result in a dull appearance.",
+      "Affect is generally 'flat' with only occasional changes in facial expression and a paucity of communicative gestures.",
+      "Marked flatness and deficiency of emotions exhibited most of the time. There may be unmodulated extreme affective discharges, such as excitement, rage or inappropriate uncontrolled laughter.",
+      "Changes in facial expression and evidence of communicative gestures are virtually absent. Patient seems constantly to show a barren or 'wooden' expression."
+    ],
+    "N2": [
+      "Definition does not apply",
+      "Questionable pathology; may be at the upper extreme of normal limits",
+      "Usually lacks initiative and occasionally may show deficient interest in surrounding events.",
+      "Patient is generally distanced emotionally from the milieu and its challenges but, with encouragement, can be engaged.",
+      "Patient is clearly detached emotionally from persons and events in the milieu, resisting all efforts at engagement. Patient appears distant, docile and purposeless but can be involved in communication at least briefly and tends to personal needs, sometimes with assistance.",
+      "Marked deficiency of interest and emotional commitment results in limited conversation with others and frequent neglect of personal functions, for which the patient requires supervision.",
+      "Patient is almost totally withdrawn, uncommunicative and neglectful of personal needs as a result of profound lack of interest and emotional commitment."
+    ],
+    "N3": [
+      "Definition does not apply",
+      "Questionable pathology; may be at the upper extreme of normal limits",
+      "Conversation is characterised by a stilted, strained or artificial tone. It may lack emotional depth or tend to remain on an impersonal, intellectual plane.",
+      "Patient typically is aloof, with interpersonal distance quite evident. Patient may answer questions mechanically, act bored, or express disinterest.",
+      "Disinvolvement is obvious and clearly impedes the productivity of the interview. Patient may tend to avoid eye or face contact.",
+      "Patient is highly indifferent, with marked interpersonal distance. Answers are perfunctory, and there is little nonverbal evidence of involvement. Eye and face contact are frequently avoided.",
+      "Patient is totally uninvolved with the interviewer. Patient appears to be completely indifferent and consistently avoids verbal and nonverbal interactions during the interview."
+    ],
+    "N4": [
+      "Definition does not apply",
+      "Questionable pathology; may be at the upper extreme of normal limits",
+      "Shows occasional interest in social activities but poor initiative. Usually engages with others only when approached first by them.",
+      "Passively goes along with most social activities but in a disinterested or mechanical way. Tends to recede into the background.",
+      "Passively participates in only a minority of activities and shows virtually no interest or initiative. Generally spends little time with others.",
+      "Tends to be apathetic and isolated, participating very rarely in social activities and occasionally neglecting personal needs. Has very few spontaneous social contacts.",
+      "Profoundly apathetic, socially isolated and personally neglectful."
+    ],
+    "N5": [
+      "Definition does not apply",
+      "Questionable pathology; may be at the upper extreme of normal limits",
+      "Tends to give literal or personalised interpretations to the more difficult proverbs and may have some problems with concepts that are fairly abstract or remotely related.",
+      "Often utilises a concrete mode. Has difficulty with most proverbs and some categories. Tends to be distracted by functional aspects and salient features.",
+      "Deals primarily in a concrete mode, exhibiting difficulty with most proverbs and many categories.",
+      "Unable to grasp the abstract meaning of any proverbs or figurative expressions and can formulate classifications for only the most simple of similarities. Thinking is either vacuous or locked into functional aspects, salient features and idiosyncratic interpretations.",
+      "Can use only concrete modes of thinking. Shows no comprehension of proverbs, common metaphors or similes, and simple categories. Even salient and functional attributes do not serve as a basis for classification. This rating may apply to those who cannot interact even minimally with the examiner due to marked cognitive impairment."
+    ],
+    "N6": [
+      "Definition does not apply",
+      "Questionable pathology; may be at the upper extreme of normal limits",
+      "Conversation shows little initiative. Patient's answers tend to be brief and unembellished, requiring direct and leading questions by the interviewer.",
+      "Conversation lacks free flow and appears uneven or halting. Leading questions are frequently needed to elicit adequate responses and proceed with conversation.",
+      "Patient shows a marked lack of spontaneity and openness, replying to the interviewer's questions with only one or two brief sentences.",
+      "Patient's responses are limited mainly to a few words or short phrases intended to avoid or curtail communication (e.g. \"I don't know\", \"I'm not at liberty to say\"). Conversation is seriously impaired as a result and the interview is highly unproductive.",
+      "Verbal output is restricted to, at most, an occasional utterance, making conversation not possible."
+    ],
+    "N7": [
+      "Definition does not apply",
+      "Questionable pathology; may be at the upper extreme of normal limits",
+      "Some rigidity shown in attitude or beliefs. Patient may refuse to consider alternative positions or have difficulty in shifting from one idea to another.",
+      "Conversation revolves around a recurrent theme, resulting in difficulty in shifting to a new topic.",
+      "Thinking is rigid and repetitious to the point that, despite the interviewer's efforts, conversation is limited to only two or three dominating topics.",
+      "Uncontrolled repetition of demands, statements, ideas or questions which severely impairs conversation.",
+      "Thinking, behaviour and conversation are dominated by constant repetition of fixed ideas or limited phrases, leading to gross rigidity, inappropriateness and restrictiveness of patient's communication."
+    ],
+    "G1": [
+      "Definition does not apply",
+      "Questionable pathology; may be at the upper extreme of normal limits",
+      "Distinctly concerned about health or bodily malfunction, but there is no delusional conviction and overconcern can be allayed by reassurance.",
+      "Complains about poor health or bodily malfunction, but there is no delusional conviction, and overconcern can be allayed by reassurance.",
+      "Patient expresses numerous or frequent complaints about physical illness or bodily malfunction, or else patient reveals one or two clear-cut delusions involving these themes but is not preoccupied by them.",
+      "Patient is preoccupied by one or a few clear-cut delusions about physical disease or organic malfunction, but affect is not fully immersed in these themes, and thoughts can be diverted by the interviewer with some effort.",
+      "Numerous and frequently reported somatic delusions, or only a few somatic delusions of a catastrophic nature, which totally dominate the patient's affect or thinking."
+    ],
+    "G2": [
+      "Definition does not apply",
+      "Questionable pathology; may be at the upper extreme of normal limits",
+      "Expresses some worry, overconcern or subjective restlessness, but no somatic and behavioural consequences are reported or evidenced.",
+      "Patient reports distinct symptoms of nervousness, which are reflected in mild physical manifestations such as fine hand tremor and excessive perspiration.",
+      "Patient reports serious problems of anxiety which have significant physical and behavioural consequences, such as marked tension, poor concentration, palpitations or impaired sleep.",
+      "Subjective state of almost constant fear associated with phobias, marked restlessness or numerous somatic manifestations.",
+      "Patient's life is seriously disrupted by anxiety, which is present almost constantly and at times reaches panic proportion or is manifested in actual panic attacks."
+    ],
+    "G3": [
+      "Definition does not apply",
+      "Questionable pathology; may be at the upper extreme of normal limits",
+      "Questioning elicits a vague sense of guilt or self-blame for a minor incident, but the patient clearly is not overly concerned.",
+      "Patient expresses distinct concern over his responsibility for a real incident in his life but is not preoccupied with it and attitude and behaviour are essentially unaffected.",
+      "Patient expresses a strong sense of guilt associated with self-deprecation or the belief that he deserves punishment. The guilt feelings may have a delusional basis, may be volunteered spontaneously, may be a source of preoccupation and/or depressed mood, and cannot be allayed readily by the interviewer.",
+      "Strong ideas of guilt take on a delusional quality and lead to an attitude of hopelessness or worthlessness. The patient believes he should receive harsh sanctions as such punishment.",
+      "Patient's life is dominated by unshakable delusions of guilt, for which he feels deserving of drastic punishment, such as life imprisonment, torture, or death. There may be associated suicidal thoughts or attribution of others' problems to one's own past misdeeds."
+    ],
+    "G4": [
+      "Definition does not apply",
+      "Questionable pathology; may be at the upper extreme of normal limits",
+      "Posture and movements indicate slight apprehensiveness, such as minor rigidity, occasional restlessness, shifting of position, or fine rapid hand tremor.",
+      "A clearly nervous appearance emerges from various manifestations, such as fidgety behaviour, obvious hand tremor, excessive perspiration, or nervous mannerisms.",
+      "Pronounced tension is evidenced by numerous manifestations, such as nervous shaking, profuse sweating and restlessness, but conduct in the interview is not significantly affected.",
+      "Pronounced tension to the point that interpersonal interactions are disrupted. The patient, for example, may be constantly fidgeting, unable to sit still for long, or show hyperventilation.",
+      "Marked tension is manifested by signs of panic or gross motor acceleration, such as rapid restless pacing and inability to remain seated for longer than a minute, which makes sustained conversation not possible."
+    ],
+    "G5": [
+      "Definition does not apply",
+      "Questionable pathology; may be at the upper extreme of normal limits",
+      "Slight awkwardness in movements or minor rigidity of posture.",
+      "Movements are notably awkward or disjointed, or an unnatural posture is maintained for brief periods.",
+      "Occasional bizarre rituals or contorted posture are observed, or an abnormal position is sustained for extended periods.",
+      "Frequent repetition of bizarre rituals, mannerisms or stereotyped movements, or a contorted posture is sustained for extended periods.",
+      "Functioning is seriously impaired by virtually constant involvement in ritualistic, manneristic, or stereotyped movements or by an unnatural fixed posture which is sustained most of the time."
+    ],
+    "G6": [
+      "Definition does not apply",
+      "Questionable pathology; may be at the upper extreme of normal limits",
+      "Expresses some sadness or discouragement only on questioning, but there is no evidence of depression in general attitude or demeanor.",
+      "Distinct feelings of sadness or hopelessness, which may be spontaneously divulged, but depressed mood has no major impact on behaviour or social functioning and the patient usually can be cheered up.",
+      "Distinctly depressed mood is associated with obvious sadness, pessimism, loss of social interest, psychomotor retardation and some interference in appetite and sleep. The patient cannot be easily cheered up.",
+      "Markedly depressed mood is associated with sustained feelings of misery, occasional crying, hopelessness and worthlessness. In addition, there is major interference in appetite and/or sleep as well as in normal motor and social functions, with possible signs of self-neglect.",
+      "Depressive feelings seriously interfere in most major functions. The manifestations include frequent crying, pronounced somatic symptoms, impaired concentration, psychomotor retardation, social disinterest, self-neglect, possible depressive or nihilistic delusions and/or possible suicidal thoughts or action."
+    ],
+    "G7": [
+      "Definition does not apply",
+      "Questionable pathology; may be at the upper extreme of normal limits",
+      "Slight but noticeable diminution in rate of movements and speech. Patient may be somewhat underproductive in conversation and gestures.",
+      "Patient is clearly slow in movements, and speech may be characterised by poor productivity including long response latency, extended pauses or slow pace.",
+      "A marked reduction in motor activity renders communication highly unproductive or delimits functioning in social and occupational situations. Patient can usually be found sitting or lying down.",
+      "Movements are extremely slow, resulting in a minimum of activity and speech. Essentially the day is spent sitting idly or lying down.",
+      "Patient is almost completely immobile and virtually unresponsive to external stimuli."
+    ],
+    "G8": [
+      "Definition does not apply",
+      "Questionable pathology; may be at the upper extreme of normal limits",
+      "Complies with an attitude of resentment, impatience, or sarcasm. May inoffensively object to sensitive probing during the interview.",
+      "Occasional outright refusal to comply with normal social demands, such as making own bed, attending scheduled programmes, etc. The patient may project a hostile, defensive or negative attitude but usually can be worked with.",
+      "Patient frequently is incompliant with the demands of his milieu and may be characterised by others as an \"outcast\" or having \"a serious attitude problem\". Uncooperativeness is reflected in obvious defensiveness or irritability with the interviewer and possible unwillingness to address many questions.",
+      "Patient is highly uncooperative, negativistic and possibly also belligerent. Refuses to comply with most social demands and may be unwilling to initiate or conclude the full interview.",
+      "Active resistance seriously impacts on virtually all major areas of functioning. Patient may refuse to join in any social activities, tend to personal hygiene, converse with family or staff and participate even briefly in an interview."
+    ],
+    "G9": [
+      "Definition does not apply",
+      "Questionable pathology; may be at the upper extreme of normal limits",
+      "Thought content is somewhat peculiar or idiosyncratic, or familiar ideas are framed in an odd context.",
+      "Ideas are frequently distorted and occasionally seem quite bizarre.",
+      "Patient expresses many strange and fantastic thoughts (e.g. being the adopted son of a king, being an escapee from death row), or some which are patently absurd (e.g. having hundreds of children, receiving radio messages from outer space from a tooth filling).",
+      "Patient expresses many illogical or absurd ideas or some which have a distinctly bizarre quality (e.g. having three heads, being a visitor from another planet).",
+      "Thinking is replete with absurd, bizarre and grotesque ideas."
+    ],
+    "G10": [
+      "Definition does not apply",
+      "Questionable pathology; may be at the upper extreme of normal limits",
+      "General orientation is adequate but there is some difficulty with specifics. For example, patient knows his location but not the street address, knows hospital staff names but not their functions, knows the month but confuses the day of the week with an adjacent day, or errs in the date by more than two days. There may be narrowing of interest evidenced by familiarity with the immediate but not extended milieu, such as ability to identify staff but not the mayor, governor, or president.",
+      "Only partial success in recognising persons, places and time. For example, patient knows he is in a hospital but not its name, knows the name of the city but not the borough or district, knows the name of his primary therapist but not many other direct care workers, knows the year or season but not sure of the month.",
+      "Considerable failure in recognising persons, place and time. Patient has only a vague notion of where he is and seems unfamiliar with most people in his milieu. He may identify the year correctly or nearly but not know the current month, day of week or even the season.",
+      "Marked failure in recognising persons, place and time. For example, patient has no knowledge of his whereabouts, confuses the date by more than one year, can name only one or two individuals in his current life.",
+      "Patient appears completely disorientated with regard to persons, place and time. There is gross confusion or total ignorance about one's location, the current year and even the most familiar people, such as parents, spouse, friends and primary therapist."
+    ],
+    "G11": [
+      "Definition does not apply",
+      "Questionable pathology; may be at the upper extreme of normal limits",
+      "Limited concentration evidenced by occasional vulnerability to distraction and faltering attention toward the end of the interview.",
+      "Conversation is affected by the tendency to be easily distracted, difficulty in sustaining concentration on a given topic, or problems in shifting attention to new topics.",
+      "Conversation is seriously hampered by poor concentration, distractibility, and difficulty in shifting focus appropriately.",
+      "Patient's attention can be harnessed for only brief moments or with great effort, due to marked distraction by internal or external stimuli.",
+      "Attention is so disrupted that even brief conversation is not possible."
+    ],
+    "G12": [
+      "Definition does not apply",
+      "Questionable pathology; may be at the upper extreme of normal limits",
+      "Recognises having a psychiatric disorder but clearly underestimates its seriousness, the implications for treatment, or the importance of taking measures to avoid relapse. Future planning may be poorly conceived.",
+      "Patient shows only a vague or shallow recognition of illness. There may be fluctuations in acknowledgement of being ill or little awareness of major symptoms which are present, such as delusions, disorganised thinking, suspiciousness and social withdrawal. The patient may rationalise the need for treatment in terms of its relieving lesser symptoms, such as anxiety, tension and sleep difficulty.",
+      "Acknowledges past but not present psychiatric disorder. If challenged, the patient may concede the presence of some unrelated or insignificant symptoms, which tend to be explained away by gross misinterpretation or delusional thinking. The need for psychiatric treatment similarly goes unrecognised.",
+      "Patient denies ever having had a psychiatric disorder. He disavows the presence of any psychiatric symptoms in the past or present and, though compliant, denies the need for treatment and hospitalisation.",
+      "Emphatic denial of past and present psychiatric illness. Current hospitalisation and treatment are given a delusional interpretation (e.g. as punishment for misdeeds, as persecution by tormentors, etc), and the patient thus refuses to cooperate with therapists, medication or other aspects of treatment."
+    ],
+    "G13": [
+      "Definition does not apply",
+      "Questionable pathology; may be at the upper extreme of normal limits",
+      "There is evidence of some indecisiveness in conversation and thinking, which may impede verbal and cognitive processes to a minor extent.",
+      "Patient is often ambivalent and shows clear difficulty in reaching decisions. Conversation may be marred by alteration in thinking, and in consequence, verbal and cognitive functioning are clearly impaired.",
+      "Disturbance of volition interferes in thinking as well as behaviour. Patient shows pronounced indecision that impedes the initiation and continuation of social and motor activities, and which also may be evidenced in halting speech.",
+      "Disturbance of volition interferes in the execution of simple automatic motor functions, such as dressing or grooming, and markedly affects speech.",
+      "Almost complete failure of volition is manifested by gross inhibition of movement and speech resulting in immobility and/or mutism."
+    ],
+    "G14": [
+      "Definition does not apply",
+      "Questionable pathology; may be at the upper extreme of normal limits",
+      "Patient tends to be easily angered and frustrated when facing stress or denied gratification but rarely acts on impulse.",
+      "Patient gets angered and verbally abusive with minimal provocation. May be occasionally threatening, destructive, or have one or two episodes involving physical confrontation or a minor brawl.",
+      "Patient exhibits repeated impulsive episodes involving verbal abuse, destruction of property, or physical threats. There may be one or two episodes involving serious assault, for which the patient requires isolation, physical restraint, or p.r.n. sedation.",
+      "Patient frequently is impulsive, aggressive, threatening, demanding, and destructive, without any apparent consideration of consequences. Shows assaultive behaviour and may also be sexually offensive and possibly respond behaviourally to hallucinatory commands.",
+      "Patient exhibits homicidal, sexual assaults, repeated brutality, or self-destructive behaviour. Requires constant direct supervision or external constraints because of inability to control dangerous impulses."
+    ],
+    "G15": [
+      "Definition does not apply",
+      "Questionable pathology; may be at the upper extreme of normal limits",
+      "Excessive involvement with personal needs or problems, such that conversation veers back to egocentric themes and there is diminished concern exhibited toward others.",
+      "Patient occasionally appears self-absorbed, as if daydreaming or involved with internal experiences, which interferes with communication to a minor extent.",
+      "Patient often appears to be engaged in autistic experiences, as evidenced by behaviours that significantly intrude on social and communicational functions, such as the presence of a vacant stare, muttering or talking to oneself, or involvement with stereotyped motor patterns.",
+      "Marked preoccupation with autistic experiences, which seriously delimits concentration, ability to converse, and orientation to the milieu. The patient frequently may be observed smiling, laughing, muttering, talking, or shouting to himself.",
+      "Gross absorption with autistic experiences, which profoundly affects all major realms of behaviour. The patient constantly may be responding verbally or behaviourally to hallucinations and show little awareness of other people or the external milieu."
+    ],
+    "G16": [
+      "Definition does not apply",
+      "Questionable pathology; may be at the upper extreme of normal limits",
+      "Patient seems ill at ease in the presence of others and prefers to spend time alone, although he participates in social functions when required.",
+      "Patient begrudgingly attends all or most social activities but may need to be persuaded or may terminate prematurely on account of anxiety, suspiciousness, or hostility.",
+      "Patient fearfully or angrily keeps away from many social interactions despite others' efforts to engage him. Tends to spend unstructured time alone.",
+      "Patient participates in very few social activities because of fear, hostility, or distrust. When approached, the patient shows a strong tendency to break off interactions, and generally he tends to isolate himself from others.",
+      "Patient cannot be engaged in social activities because of pronounced fears, hostility, or persecutory delusions. To the extent possible, he avoids all interactions and remains isolated from others."
+    ]
+  };
+  const sharedLevelList = LEVELS.map(function(l){
+    return`<li><b>${l[0]}\u00b7 ${l[1]}:</b> ${l[2]} </li>`
+  }).join("");
+
+  function levelListFor(code){
+    const a = ITEM_ANCHORS[code];
+    if(a && a.length=== 7){
+      return a.map(function(txt, i){
+        return `<li><b>${i+1} \u00b7 ${LEVELS[i][1]}:</b> ${txt}</li>`;
+      }).join("")
+    }
+    return sharedLevelList;
+  }
+
+  // ---- render scales ----
+  const scalesEl = document.getElementById("scales");
+  Object.keys(ITEMS).forEach(key=>{
+    const sc = ITEMS[key];
+    const card = document.createElement("section");
+    card.className = "scale";
+    let rows = `<div class="scale-head"><h2>${sc.name}</h2><span class="rng">range ${sc.min}–${sc.max}</span></div>`;
+    sc.items.forEach(([code,label])=>{
+      let opts = '<option value="">\u2014</option>';
+      for(let i=1;i<=7;i++) opts += `<option value="${i}">${i} \u00b7 ${ANCHOR[i]}</option>`;
+      const info = ` <span class="info" tabindex="0" role="button" aria-label="${code} severity levels">`
+        + `<span aria-hidden="true">i</span>`
+        + `<span class="tip"><ul class="tip-levels">${levelListFor(code)}</ul></span></span>`;
+      rows += `<div class="item">
+        <span class="code">${code}</span>
+        <span class="lbl">${label}${info}</span>
+        <select class="score" data-code="${code}" data-sub="${key}" aria-label="${code} ${label}">${opts}</select>
+      </div>`;
+    });
+    card.innerHTML = rows;
+    scalesEl.appendChild(card);
+  });
+
+  const selects = Array.from(document.querySelectorAll("select.score"));
+
+  function recalc(){
+    const sums={P:0,N:0,G:0}, counts={P:0,N:0,G:0};
+    selects.forEach(s=>{
+      const v = parseInt(s.value,10);
+      if(v){ sums[s.dataset.sub]+=v; counts[s.dataset.sub]++; s.setAttribute("data-v",v); }
+      else { s.removeAttribute("data-v"); }
+    });
+    const total = sums.P+sums.N+sums.G;
+    const comp = sums.P-sums.N;
+    const scored = counts.P+counts.N+counts.G;
+
+    set("sum-P",sums.P); bar("bar-P",sums.P,49);
+    set("sum-N",sums.N); bar("bar-N",sums.N,49);
+    set("sum-G",sums.G); bar("bar-G",sums.G,112);
+    set("sum-C",(comp>0?"+":"")+comp);
+      const compBar = document.getElementById("bar-C");
+      if(compBar){
+          const half = Math.min(50, Math.abs(comp)/42*50);
+          compBar.style.width = half+"%";
+          compBar.style.left = comp>=0 ? "50%" : (50-half)+"%";
+      }
+    set("sum-T",total); bar("bar-T",total,210);
+
+    const prog = document.getElementById("progress");
+    if(scored===30){ prog.classList.add("done"); prog.innerHTML='All <b>30/30</b> items scored \u2713'; }
+    else { prog.classList.remove("done"); prog.innerHTML=`Scored <b>${scored}/30</b> items`; }
+  }
+  function set(id,v){ document.getElementById(id).textContent=v; }
+  function bar(id,v,max){ document.getElementById(id).style.width=Math.min(100,(v/max)*100)+"%"; }
+
+  selects.forEach(s=>s.addEventListener("change",recalc));
+  recalc();
+
+  // ---- reset ----
+  document.getElementById("btn-reset").addEventListener("click",()=>{
+    if(!confirm("Clear all scores and client details?")) return;
+    selects.forEach(s=>{s.value="";});
+    ["m-client","m-ibhis","m-date","m-rater"].forEach(id=>document.getElementById(id).value="");
+    recalc();
+  });
+
+  // ---- build + print report ----
+  document.getElementById("btn-pdf").addEventListener("click",()=>{
+    buildReport();
+    window.print();
+  });
+
+  function esc(s){ return (s||"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])); }
+
+  function buildReport(){
+    const client = esc(document.getElementById("m-client").value) || "—";
+    const ibhis  = esc(document.getElementById("m-ibhis").value)  || "—";
+    const dateV  = document.getElementById("m-date").value;
+    const date   = dateV ? new Date(dateV+"T00:00:00").toLocaleDateString("en-US",{year:"numeric",month:"long",day:"numeric"}) : "—";
+    const rater  = esc(document.getElementById("m-rater").value)  || "—";
+
+    const sums={P:0,N:0,G:0};
+    let body="";
+    Object.keys(ITEMS).forEach(key=>{
+      const sc=ITEMS[key];
+      sc.items.forEach(([code,label])=>{
+        const sel=selects.find(s=>s.dataset.code===code);
+        const v=parseInt(sel.value,10);
+        if(v) sums[key]+=v;
+        const disp = v ? `${v}` : "—";
+        body+=`<tr><td>${code}</td><td>${esc(label)}</td><td class="sc">${disp}</td></tr>`;
+      });
+      const subName = key==="P"?"Positive subtotal":key==="N"?"Negative subtotal":"General subtotal";
+      body+=`<tr class="sub"><td></td><td>${subName}</td><td class="sc">${sums[key]}</td></tr>`;
+    });
+    const total=sums.P+sums.N+sums.G, comp=sums.P-sums.N;
+    const generated=new Date().toLocaleString("en-US");
+
+    document.getElementById("report").innerHTML=`
+      <div class="rep-head">
+        <div class="rep-seal">DMH</div>
+        <div>
+          <h1>PANSS Assessment Record</h1>
+          <p>LA County Department of Mental Health &middot; HOME Recovery and Wellness</p>
+        </div>
+      </div>
+      <div class="rep-meta">
+        <div><span>Client</span><span>${client}</span></div>
+        <div><span>IBHIS Number</span><span>${ibhis}</span></div>
+        <div><span>Date of assessment</span><span>${date}</span></div>
+        <div><span>Rater</span><span>${rater}</span></div>
+      </div>
+      <table class="rep">
+        <thead><tr><th style="width:46px">Item</th><th>Symptom</th><th class="sc">Score</th></tr></thead>
+        <tbody>${body}</tbody>
+      </table>
+      <div class="rep-summary">
+        <div><div class="k">Positive</div><div class="v">${sums.P}</div><div class="m">/ 49</div></div>
+        <div><div class="k">Negative</div><div class="v">${sums.N}</div><div class="m">/ 49</div></div>
+        <div><div class="k">General</div><div class="v">${sums.G}</div><div class="m">/ 112</div></div>
+        <div><div class="k">Composite</div><div class="v">${comp>0?"+":""}${comp}</div><div class="m">P − N</div></div>
+        <div class="total"><div class="k">Total</div><div class="v">${total}</div><div class="m">/ 210</div></div>
+      </div>
+      <div class="sign">
+        <div>Rater signature</div>
+        <div>Date</div>
+      </div>
+      <div class="rep-foot">
+        Generated ${generated}. Scores reflect the 30-item PANSS (7-point item scoring). Item anchor descriptions are not reproduced here; refer to the published PANSS manual for rating criteria. This record contains no data beyond what was entered above.
+      </div>`;
+  }
+})();
+</script>
+<script>
+// Offline support: caches only the app's own static files. Nothing typed into the form is stored or sent.
+if ("serviceWorker" in navigator && location.protocol === "https:") {
+  navigator.serviceWorker.register("sw.js").catch(function(){});
+}
+</script>
+</body>
+</html>
